@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"sort"
 	"sync/atomic"
 	"time"
 
@@ -20,10 +21,12 @@ var logCounter uint64
 type LogRequest struct {
 	Evento    string      `json:"evento"`
 	Origen    string      `json:"origen"`
+	PedidoID  interface{} `json:"pedido_id,omitempty"`
 	Cliente   string      `json:"cliente"`
 	Producto  string      `json:"producto"`
 	Precio    interface{} `json:"precio"`
 	Monto     interface{} `json:"monto"`
+	Estado    string      `json:"estado,omitempty"`
 	Timestamp string      `json:"timestamp"`
 }
 
@@ -69,6 +72,8 @@ func getLogsHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"status":"ERROR","mensaje":"Fallo al leer claves de Redis"}`, http.StatusInternalServerError)
 		return
 	}
+
+	sort.Sort(sort.Reverse(sort.StringSlice(keys)))
 
 	logs := []map[string]interface{}{}
 	for _, key := range keys {
