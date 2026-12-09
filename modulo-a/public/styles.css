@@ -172,26 +172,57 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; fo
 .role.standby { background: #e0f2fe; color: #075985; }
 .foot { margin-top: 20px; text-align: center; }
 
-/* ---------- CRUD de pedidos (editar / eliminar), integrado desde la rama main */
+/* ---------- CRUD de pedidos (editar / eliminar): diseño original de la rama main
+ *            (mismos colores que Bootstrap 5.3, sin depender del CDN) */
 .acciones { white-space: nowrap; }
-.btn-action { font-size: .85rem; line-height: 1; width: 1.9rem; height: 1.9rem; padding: 0; border-radius: .45rem; margin-right: .25rem; }
-.btn-edit { color: var(--verde-oscuro); background: #fff; border: 1px solid #86efac; }
-.btn-edit:hover { color: #fff; background: var(--verde-principal); border-color: var(--verde-principal); }
-.btn-delete { color: #991b1b; background: #fff; border: 1px solid #fecaca; }
-.btn-delete:hover { color: #fff; background: var(--rojo); border-color: var(--rojo); }
-.btn-danger { color: #fff; background: var(--rojo); }
-.btn-danger:hover:not(:disabled) { background: #991b1b; }
-.card-header-danger { color: #991b1b; background: #fee2e2; }
-.status-badge.st-en_proceso { color: #1e3a8a; background: #dbeafe; }
-.status-badge.st-enviado { color: #5b21b6; background: #ede9fe; }
-.status-badge.st-entregado { color: #fff; background: var(--verde-medio); }
-.status-badge.st-cancelado { color: #991b1b; background: #fee2e2; }
-.dlg { padding: 0; border: 0; border-radius: 1rem; width: min(480px, calc(100vw - 32px));
-  background: rgba(248, 255, 250, .99); box-shadow: 0 1rem 3rem rgba(20, 83, 45, .25); color: var(--texto); }
-.dlg::backdrop { background: rgba(20, 37, 27, .45); }
-.dlg-row { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
-.dlg-actions { display: flex; justify-content: flex-end; gap: .5rem; padding: 0 1rem 1rem; }
+.btn-action { font-size: .78rem; font-weight: 600; padding: .22rem .55rem; border-radius: .5rem; margin: 0 .15rem; }
+.btn-edit-order { color: var(--verde-oscuro); border: 1px solid #86efac; background: #fff; }
+.btn-edit-order:hover { background: var(--verde-suave); border-color: var(--verde-principal); }
+.btn-delete-order { color: #991b1b; border: 1px solid #fecaca; background: #fff; }
+.btn-delete-order:hover { background: #fee2e2; border-color: #ef4444; }
+.btn-light { color: #212529; background: #f8f9fa; border: 1px solid #dee2e6; font-weight: 400; }
+.btn-light:hover:not(:disabled) { background: #e9ecef; }
+.btn-danger { color: #fff; background: #dc3545; font-weight: 700; }
+.btn-danger:hover:not(:disabled) { background: #bb2d3b; }
+.btn-danger:disabled { opacity: .65; }
+
+/* Insignias de estado y de evento (equivalentes a text-bg-warning / -info / -danger) */
+.ev-badge { display: inline-block; font-size: .75rem; font-weight: 700; line-height: 1; padding: .35em .65em;
+  border-radius: .375rem; white-space: nowrap; color: #166534; background: #dcfce7; }
+.ev-badge.bg-warning { color: #000; background: #ffc107; }
+.ev-badge.bg-info { color: #000; background: #0dcaf0; }
+.ev-badge.bg-danger { color: #fff; background: #dc3545; }
+.ev-tag { color: #6c757d; font-size: .8rem; margin-left: .25rem; }
+
+/* Alerta de resultado dentro de la tarjeta de pedidos (con botón para cerrarla) */
+.pedidos-alert { margin: 1rem 1rem 0; }
+.pedidos-alert .alert { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin: 0; padding: .5rem 1rem; }
+.alert-close { border: 0; background: transparent; font-size: 1.5rem; line-height: 1; color: #000; opacity: .5; cursor: pointer; padding: 0 .25rem; }
+.alert-close:hover { opacity: .8; }
+
+/* Ventanas (equivalentes al modal de Bootstrap) */
+.dlg { padding: 0; border: 0; border-radius: 1rem; width: min(500px, calc(100vw - 32px)); overflow: hidden;
+  background: rgba(248, 255, 250, .98); box-shadow: 0 .75rem 2rem rgba(20, 83, 45, .12); color: var(--texto); }
+.dlg[open] { animation: dlg-in .15s ease-out; }
+@keyframes dlg-in { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: none; } }
+.dlg::backdrop { background: rgba(0, 0, 0, .5); }
+.dlg-header { display: flex; align-items: center; justify-content: space-between; padding: 1rem; }
+.dlg-header-dark { color: #fff; background: var(--verde-medio); }
+.dlg-header-danger { color: #991b1b; background: #fee2e2; }
+.dlg-title { margin: 0; font-size: 1.25rem; font-weight: 600; line-height: 1.5; }
+.dlg-close { border: 0; background: transparent; color: #000; opacity: .5; font-size: 1.9rem; line-height: 1; cursor: pointer; padding: 0 .25rem; }
+.dlg-close:hover { opacity: .75; }
+.dlg-close-white { color: #fff; opacity: .8; }
+.dlg-close-white:hover { opacity: 1; }
+.dlg-body { padding: 1rem; display: grid; gap: 1rem; }
+.dlg-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.dlg-text { margin: 0; }
+.dlg-resumen { padding: 1rem; border: 1px solid #dee2e6; border-radius: .5rem; background: #fff; font-size: .875rem; line-height: 1.6; }
+.dlg-footer { display: flex; justify-content: flex-end; gap: .5rem; padding: 0 1rem 1rem; }
 .dlg-submit { width: auto; }
+.dlg .alert { margin: 0; }
+
 /* La tabla de pedidos tiene una columna más (acciones): cliente y producto pueden partir línea */
 #tbPedidos td { padding: .45rem .4rem; }
 #tbPedidos td:nth-child(2), #tbPedidos td:nth-child(3) { white-space: normal; min-width: 6.5rem; }
+.dlg .alert { font-size: 1rem; padding: 1rem; border-radius: .5rem; }

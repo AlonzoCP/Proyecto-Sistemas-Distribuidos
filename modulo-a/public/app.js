@@ -178,7 +178,10 @@ $('#burstCustom').addEventListener('click', () => rafaga(Math.min(5000, parseInt
 // ----------------------------------------------------------------------------- tablas
 const vistos = new Set(); let primeraCarga = true;
 let pedidosCache = new Map();
-const estadoBadge = (e) => `<span class="status-badge st-${esc(String(e || '').toLowerCase())}">${esc(e)}</span>`;
+// Colores del diseño original (rama main): mismos para estados de pedido y eventos de auditoría
+const BADGE_CLASES = { EN_PROCESO: 'bg-warning', PEDIDO_EDITADO: 'bg-warning', ENVIADO: 'bg-info', CANCELADO: 'bg-danger', PEDIDO_ELIMINADO: 'bg-danger' };
+const badge = (v) => `<span class="ev-badge ${BADGE_CLASES[String(v || '').toUpperCase()] || ''}">${esc(v)}</span>`;
+const estadoBadge = badge;
 let auditoriaCache = [];
 
 async function refreshPedidos() {
@@ -188,10 +191,10 @@ async function refreshPedidos() {
     pedidosCache = new Map(data.map((p) => [String(p.pedido_id), p]));
     $('#tbPedidos').innerHTML = data.map((p) => {
       const nuevo = !primeraCarga && !vistos.has(p.pedido_id); vistos.add(p.pedido_id);
-      return `<tr class="${nuevo ? 'nuevo' : ''}"><td>${esc(p.pedido_id)}</td><td>${esc(p.cliente)}</td><td>${esc(p.producto)}</td>
+      return `<tr class="${nuevo ? 'nuevo' : ''}"><td><b>#${esc(p.pedido_id)}</b></td><td>${esc(p.cliente)}</td><td>${esc(p.producto)}</td>
         <td>${fmtCLP(p.precio)}</td><td>${replica(p.nodo_gateway)}</td><td>${replica(p.nodo_dominio)}</td>
         <td>${estadoBadge(p.estado)}</td>
-        <td class="acciones"><button type="button" class="btn btn-action btn-edit" data-accion="editar" data-id="${esc(p.pedido_id)}" title="Editar pedido #${esc(p.pedido_id)}" aria-label="Editar pedido ${esc(p.pedido_id)}">✎</button><button type="button" class="btn btn-action btn-delete" data-accion="eliminar" data-id="${esc(p.pedido_id)}" title="Eliminar pedido #${esc(p.pedido_id)}" aria-label="Eliminar pedido ${esc(p.pedido_id)}">✕</button></td></tr>`;
+        <td class="acciones"><button type="button" class="btn btn-action btn-edit-order" data-accion="editar" data-id="${esc(p.pedido_id)}">Editar</button><button type="button" class="btn btn-action btn-delete-order" data-accion="eliminar" data-id="${esc(p.pedido_id)}">Eliminar</button></td></tr>`;
     }).join('') || '<tr><td colspan="8" class="muted">Sin pedidos.</td></tr>';
     primeraCarga = false;
   } catch (e) {
@@ -205,7 +208,7 @@ function renderAuditoria() {
   $('#tbAuditoria').innerHTML = rows.map((l) => {
     const ev = l.evento || '—';
     return `<tr><td><code title="${esc(l.key)}">${esc((l.key || '').slice(0, 22))}…</code></td>
-      <td><span class="${esFailover(ev) ? 'failover-badge' : 'status-badge'}">${esc(ev)}</span></td>
+      <td>${esFailover(ev) ? `<span class="failover-badge">${esc(ev)}</span>` : badge(ev)}${l.pedido_id ? `<span class="ev-tag">#${esc(l.pedido_id)}</span>` : ''}</td>
       <td>${replica(l.nodo_gateway)}</td><td>${replica(l.nodo_auditoria)}</td>
       <td><small>${esc(l.registrado_en || l.timestamp || '')}</small></td></tr>`;
   }).join('') || '<tr><td colspan="5" class="muted">Sin trazas para el filtro seleccionado.</td></tr>';
@@ -243,9 +246,11 @@ $('#btnRefresh').addEventListener('click', refreshTablas);
 const nuevoId = () => (window.crypto && crypto.randomUUID ? crypto.randomUUID()
   : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => { const r = (Math.random() * 16) | 0; return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16); }));
 function msg(id, tipo, html) { const a = $(id); a.className = `alert alert-${tipo}`; a.innerHTML = html; a.hidden = false; }
-function trazaCorta(d) {
-  const t = d.trazabilidad || {};
-  return `Atendido por <b>${esc(t.gateway || '—')}</b> → <b>${esc((t.dominio || {}).nodo || '—')}</b> / <b>${esc((t.auditoria || {}).nodo || '—')}</b>`;
+function msgPedidos(tipo, html) {
+  const c = $('#pedidosMsg');
+  c.innerHTML = `<div class="alert alert-${tipo}" role="alert"><span>${html}</span><button type="button" class="alert-close" aria-label="Cerrar">&times;</button></div>`;
+  c.querySelector('.alert-close').onclick = () => { c.hidden = true; };
+  c.hidden = false;
 }
 
 const dlgEditar = $('#dlgEditar'); const dlgEliminar = $('#dlgEliminar');
@@ -263,7 +268,7 @@ async function abrirEditar(id) {
   const f = $('#formEditar'); $('#editarMsg').hidden = true;
   let p = pedidosCache.get(String(id));
   try { p = await obtenerPedido(id); } catch (e) {
-    if (!p) { alerta('danger', `No se pudo abrir el pedido #${esc(id)}: ${esc(e.message)}`); return; }
+    if (!p) { msgPedidos('danger', `No se pudo abrir el pedido #${esc(id)}: ${esc(e.message)}`); return; }
   }
   $('#dlgEditarTitulo').textContent = `Editar pedido #${id}`;
   f.pedido_id.value = id; f.cliente.value = p.cliente; f.producto.value = p.producto;
@@ -277,13 +282,13 @@ $('#formEditar').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const f = ev.target; const btn = $('#btnGuardarEdicion'); const id = f.pedido_id.value;
   const body = { cliente: f.cliente.value.trim(), producto: f.producto.value.trim(), precio: parseInt(f.precio.value, 10), pago: f.pago.value, estado: f.estado.value };
-  btn.disabled = true; msg('#editarMsg', 'info', 'Guardando cambios en el sistema distribuido…');
+  btn.disabled = true; msg('#editarMsg', 'info', 'Guardando cambios...');
   try {
     const r = await api(`/api/pedidos/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(body), headers: { 'Idempotency-Key': nuevoId() } });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) { msg('#editarMsg', 'danger', `Error${d.fase ? ' en fase ' + esc(d.fase) : ''}: ${esc(d.mensaje || 'HTTP ' + r.status)}`); return; }
     dlgEditar.close();
-    alerta('success', `Pedido #${esc(id)} actualizado y auditado.<br><small>${trazaCorta(d)}</small>`);
+    msgPedidos('success', `¡Pedido #${esc(id)} actualizado y auditado con éxito!`);
     refreshTablas();
   } catch (e) {
     msg('#editarMsg', 'danger', 'Error de comunicación con el Balanceador (ninguna entrada respondió)');
@@ -294,24 +299,25 @@ let eliminarId = null;
 async function abrirEliminar(id) {
   let p = pedidosCache.get(String(id));
   try { p = await obtenerPedido(id); } catch (e) {
-    if (!p) { alerta('danger', `No se pudo abrir el pedido #${esc(id)}: ${esc(e.message)}`); return; }
+    if (!p) { msgPedidos('danger', `No se pudo abrir el pedido #${esc(id)}: ${esc(e.message)}`); return; }
   }
   eliminarId = id; $('#eliminarMsg').hidden = true;
   $('#dlgEliminarTitulo').textContent = `Eliminar pedido #${id}`;
-  $('#eliminarResumen').innerHTML = `<div><b>Cliente:</b> ${esc(p.cliente)}</div><div><b>Producto:</b> ${esc(p.producto)}</div>
-    <div><b>Precio:</b> ${fmtCLP(p.precio)} · <b>Pago:</b> ${esc(p.pago)}</div><div><b>Estado:</b> ${estadoBadge(p.estado)}</div>`;
+  $('#eliminarResumen').innerHTML = `<div><b>ID:</b> #${esc(id)}</div><div><b>Cliente:</b> ${esc(p.cliente)}</div>
+    <div><b>Producto:</b> ${esc(p.producto)}</div><div><b>Precio:</b> ${fmtCLP(p.precio)}</div>
+    <div><b>Medio de pago:</b> ${esc(p.pago)}</div><div><b>Estado:</b> ${esc(p.estado)}</div>`;
   dlgEliminar.showModal();
 }
 
 $('#btnConfirmarEliminar').addEventListener('click', async () => {
   const btn = $('#btnConfirmarEliminar'); const id = eliminarId;
-  btn.disabled = true; msg('#eliminarMsg', 'info', 'Eliminando pedido…');
+  btn.disabled = true; msg('#eliminarMsg', 'info', 'Eliminando pedido...');
   try {
     const r = await api(`/api/pedidos/${encodeURIComponent(id)}`, { method: 'DELETE', headers: { 'Idempotency-Key': nuevoId() } });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) { msg('#eliminarMsg', 'danger', `Error${d.fase ? ' en fase ' + esc(d.fase) : ''}: ${esc(d.mensaje || 'HTTP ' + r.status)}`); return; }
     dlgEliminar.close();
-    alerta('success', `Pedido #${esc(id)} eliminado; la traza quedó en auditoría.<br><small>${trazaCorta(d)}</small>`);
+    msgPedidos('success', `¡Pedido #${esc(id)} eliminado y auditado con éxito!`);
     refreshTablas();
   } catch (e) {
     msg('#eliminarMsg', 'danger', 'Error de comunicación con el Balanceador (ninguna entrada respondió)');

@@ -96,9 +96,10 @@
           <span>Pedidos registrados (PostgreSQL)</span>
           <button class="btn btn-refresh" id="btnRefresh">Actualizar</button>
         </div>
+        <div id="pedidosMsg" class="pedidos-alert" hidden></div>
         <div class="table-wrap" style="max-height: 300px">
           <table class="table">
-            <thead><tr><th>ID</th><th>Cliente</th><th>Producto</th><th>Precio</th><th>Gateway</th><th>Nodo Dominio</th><th>Estado</th><th></th></tr></thead>
+            <thead><tr><th>ID</th><th>Cliente</th><th>Producto</th><th>Precio</th><th>Gateway</th><th>Nodo Dominio</th><th>Estado</th><th>Acciones</th></tr></thead>
             <tbody id="tbPedidos"><tr><td colspan="8" class="muted">Cargando…</td></tr></tbody>
           </table>
         </div>
@@ -152,11 +153,14 @@
     </section>
   </main>
 
-  <!-- ================================================================ CRUD: EDITAR / ELIMINAR PEDIDO -->
-  <dialog id="dlgEditar" class="dlg">
-    <form id="formEditar" method="dialog" class="dlg-form">
-      <div class="card-header card-header-dark"><span id="dlgEditarTitulo">Editar pedido</span></div>
-      <div class="card-body">
+  <!-- ================================================================ CRUD: EDITAR / ELIMINAR PEDIDO (diseño original de la rama main) -->
+  <dialog id="dlgEditar" class="dlg" aria-labelledby="dlgEditarTitulo">
+    <form id="formEditar" class="dlg-content">
+      <div class="dlg-header dlg-header-dark">
+        <h5 class="dlg-title" id="dlgEditarTitulo">Editar pedido</h5>
+        <button type="button" class="dlg-close dlg-close-white" data-cerrar aria-label="Cerrar">&times;</button>
+      </div>
+      <div class="dlg-body">
         <input type="hidden" name="pedido_id">
         <label class="form-label">Nombre del Cliente<input name="cliente" class="form-control" maxlength="100" required></label>
         <label class="form-label">Producto<input name="producto" class="form-control" maxlength="100" required></label>
@@ -172,28 +176,35 @@
         </div>
         <label class="form-label">Estado
           <select name="estado" class="form-control" required>
-            <option>RECIBIDO</option><option>EN_PROCESO</option><option>ENVIADO</option><option>ENTREGADO</option><option>CANCELADO</option>
+            <option value="RECIBIDO">RECIBIDO</option>
+            <option value="EN_PROCESO">EN_PROCESO</option>
+            <option value="ENVIADO">ENVIADO</option>
+            <option value="ENTREGADO">ENTREGADO</option>
+            <option value="CANCELADO">CANCELADO</option>
           </select>
         </label>
         <div id="editarMsg" class="alert" hidden></div>
       </div>
-      <div class="dlg-actions">
-        <button type="button" class="btn btn-refresh" data-cerrar>Cancelar</button>
+      <div class="dlg-footer">
+        <button type="button" class="btn btn-light" data-cerrar>Cancelar</button>
         <button type="submit" class="btn btn-order dlg-submit" id="btnGuardarEdicion">Guardar cambios</button>
       </div>
     </form>
   </dialog>
 
-  <dialog id="dlgEliminar" class="dlg">
-    <div class="dlg-form">
-      <div class="card-header card-header-danger"><span id="dlgEliminarTitulo">Eliminar pedido</span></div>
-      <div class="card-body">
-        <p>¿Seguro que deseas eliminar este pedido? Se borrará de PostgreSQL y quedará una traza <code>PEDIDO_ELIMINADO</code> en la auditoría (Redis).</p>
-        <div id="eliminarResumen" class="traza"></div>
+  <dialog id="dlgEliminar" class="dlg" aria-labelledby="dlgEliminarTitulo">
+    <div class="dlg-content">
+      <div class="dlg-header dlg-header-danger">
+        <h5 class="dlg-title" id="dlgEliminarTitulo">Eliminar pedido</h5>
+        <button type="button" class="dlg-close" data-cerrar aria-label="Cerrar">&times;</button>
+      </div>
+      <div class="dlg-body">
+        <p class="dlg-text">¿Seguro que deseas eliminar este pedido? Esta acción eliminará el registro y dejará una traza en auditoría.</p>
+        <div id="eliminarResumen" class="dlg-resumen"></div>
         <div id="eliminarMsg" class="alert" hidden></div>
       </div>
-      <div class="dlg-actions">
-        <button type="button" class="btn btn-refresh" data-cerrar>Cancelar</button>
+      <div class="dlg-footer">
+        <button type="button" class="btn btn-light" data-cerrar>Cancelar</button>
         <button type="button" class="btn btn-danger dlg-submit" id="btnConfirmarEliminar">Eliminar pedido</button>
       </div>
     </div>
