@@ -3,408 +3,217 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>TechOrders | Gestión de Pedidos</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-  <style>
-    :root {
-      --verde-principal: #16a34a;
-      --verde-oscuro: #14532d;
-      --verde-suave: #dcfce7;
-      --texto: #14251b;
-    }
-
-    body { min-height: 100vh; color: var(--texto); background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); }
-    .app-shell { max-width: 1280px; }
-    .app-header { border-bottom: 1px solid rgba(20, 83, 45, .18); }
-    .brand-mark {
-      display: inline-flex; align-items: center; justify-content: center;
-      width: 3rem; height: 3rem; margin-right: .75rem; border-radius: 1rem;
-      color: #fff; background: var(--verde-oscuro); box-shadow: 0 .5rem 1rem rgba(22, 163, 74, .25); font-size: 1.5rem;
-    }
-    .brand-title { color: var(--verde-oscuro); letter-spacing: -.02em; }
-    .brand-subtitle { color: #3f6b4d; font-size: .9rem; }
-    .card, .modal-content { overflow: hidden; border: 0; border-radius: 1rem; background: rgba(248, 255, 250, .98); box-shadow: 0 .75rem 2rem rgba(20, 83, 45, .12) !important; }
-    .card-header { border: 0; }
-    .card-header-primary { color: #fff; background: linear-gradient(135deg, var(--verde-oscuro), var(--verde-principal)); }
-    .card-header-dark { color: #fff; background: #166534; }
-    .card-header-soft { color: var(--verde-oscuro); background: var(--verde-suave); }
-    .modal-header-danger { color: #991b1b; background: #fee2e2; border: 0; }
-    .form-label { color: var(--verde-oscuro); font-weight: 600; }
-    .form-control, .form-select { border-color: #a7d8b5; border-radius: .65rem; background-color: #fff; }
-    .form-control:focus, .form-select:focus { border-color: var(--verde-principal); box-shadow: 0 0 0 .2rem rgba(22, 163, 74, .15); }
-    .btn-order { border: 0; border-radius: .65rem; background: var(--verde-principal); box-shadow: 0 .4rem .8rem rgba(22, 163, 74, .2); }
-    .btn-order:hover, .btn-order:focus { background: var(--verde-oscuro); }
-    .btn-refresh { color: var(--verde-oscuro); border: 1px solid rgba(20, 83, 45, .2); background: #fff; }
-    .btn-refresh:hover { color: #fff; background: var(--verde-principal); }
-    .btn-action { border-radius: .5rem; font-size: .78rem; font-weight: 600; padding: .22rem .55rem; }
-    .btn-edit-order { color: var(--verde-oscuro); border: 1px solid #86efac; background: #fff; }
-    .btn-edit-order:hover { background: var(--verde-suave); border-color: var(--verde-principal); }
-    .btn-delete-order { color: #991b1b; border: 1px solid #fecaca; background: #fff; }
-    .btn-delete-order:hover { background: #fee2e2; border-color: #ef4444; }
-    .table { --bs-table-bg: transparent; --bs-table-striped-bg: rgba(220, 252, 231, .55); --bs-table-hover-bg: rgba(187, 247, 208, .5); margin-bottom: 0; }
-    .table thead { color: #fff; background: var(--verde-oscuro); }
-    .table th { color: #fff; font-size: .78rem; letter-spacing: .04em; text-transform: uppercase; }
-    .table td { vertical-align: middle; }
-    .status-badge { color: #166534; background: #dcfce7; }
-    code { color: var(--verde-oscuro); }
-  </style>
+  <title>TechOrders</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%2314532d%22/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div class="container app-shell py-4 py-lg-5">
-    <header class="app-header pb-4 mb-4 d-flex flex-column flex-md-row gap-3 justify-content-between align-items-md-center">
-      <div class="d-flex align-items-center">
-        <span class="brand-mark" aria-hidden="true">&lt;/&gt;</span>
-        <div>
-          <h1 class="brand-title h3 fw-bold mb-1">TechOrders</h1>
-          <p class="brand-subtitle mb-0">Gestión distribuida de productos tecnológicos</p>
-        </div>
-      </div>
-      <span class="badge rounded-pill px-3 py-2" style="color:#fff;background:#16a34a;">Sistema activo</span>
-    </header>
+<div class="app-shell">
 
-    <div class="row g-4">
-      <!-- Formulario para Nuevo Pedido -->
-      <div class="col-md-5">
-        <div class="card">
-          <div class="card-header card-header-dark fw-semibold">Nuevo pedido</div>
-          <div class="card-body">
-            <form id="form-pedido">
-              <div class="mb-3">
-                <label class="form-label" for="cliente">Nombre del Cliente</label>
-                <input type="text" id="cliente" class="form-control" maxlength="100" placeholder="Ej: Esteban Padilla" required>
-              </div>
-              <div class="mb-3">
-                <label class="form-label" for="producto">Producto</label>
-                <input type="text" id="producto" class="form-control" maxlength="100" placeholder="Ej: Teclado Mecánico" required>
-              </div>
-              <div class="mb-3">
-                <label class="form-label" for="precio">Precio (CLP)</label>
-                <input type="number" step="1" min="1" max="99999999" id="precio" class="form-control" placeholder="Ej: 29990" required>
-              </div>
-              <div class="mb-3">
-                <label class="form-label" for="pago">Medio de Pago</label>
-                <select id="pago" class="form-select" required>
-                  <option value="Debito">Débito</option>
-                  <option value="Credito">Crédito</option>
-                  <option value="Transferencia">Transferencia</option>
-                </select>
-              </div>
-              <button type="submit" id="btn-crear-pedido" class="btn btn-order text-white w-100 fw-bold">Registrar pedido</button>
-            </form>
-            <div id="alert-container" class="mt-3"></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Tabla de Pedidos Registrados y Auditoría -->
-      <div class="col-md-7">
-        <div class="card mb-4">
-          <div class="card-header card-header-primary d-flex justify-content-between align-items-center">
-            <span class="fw-semibold">Pedidos registrados</span>
-            <button type="button" onclick="cargarDatos()" class="btn btn-sm btn-refresh">Actualizar</button>
-          </div>
-          <div id="pedidos-alert-container" class="px-3 pt-3 d-none"></div>
-          <div class="card-body p-0 table-responsive" style="max-height: 300px;">
-            <table class="table table-hover table-striped text-center">
-              <thead>
-                <tr>
-                  <th>ID</th><th>Cliente</th><th>Producto</th><th>Precio</th><th>Pago</th><th>Estado</th><th>Acciones</th>
-                </tr>
-              </thead>
-              <tbody id="tabla-pedidos"></tbody>
-            </table>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-header card-header-soft fw-semibold">Actividad de auditoría</div>
-          <div class="card-body p-0 table-responsive" style="max-height: 200px;">
-            <table class="table table-hover table-sm mb-0 text-center">
-              <thead>
-                <tr><th>Key Redis</th><th>Evento</th><th>Timestamp</th></tr>
-              </thead>
-              <tbody id="tabla-auditoria"></tbody>
-            </table>
-          </div>
-        </div>
+  <!-- ================================================================ ENCABEZADO + MONITOR EN VIVO -->
+  <header class="app-header">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">&lt;/&gt;</span>
+      <div>
+        <h1 class="brand-title">TechOrders</h1>
+        <p class="brand-subtitle">Gestión distribuida y alta disponibilidad de productos tecnológicos</p>
       </div>
     </div>
-  </div>
+    <!-- Monitor de salud del clúster: se llena SOLO con datos reales de /api/cluster-status -->
+    <div class="cluster-bar" id="statusStrip" aria-live="polite">
+      <span class="node-pill pending"><span class="dot"></span> Consultando estado del clúster…</span>
+    </div>
+  </header>
 
-  <!-- Modal Editar Pedido -->
-  <div class="modal fade" id="modal-editar-pedido" tabindex="-1" aria-labelledby="modalEditarLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <div class="modal-header card-header-dark">
-          <h5 class="modal-title fw-semibold" id="modalEditarLabel">Editar pedido</h5>
-          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-        </div>
-        <form id="form-editar-pedido">
-          <div class="modal-body">
-            <input type="hidden" id="edit-pedido-id">
-            <div class="mb-3">
-              <label for="edit-cliente" class="form-label">Nombre del Cliente</label>
-              <input type="text" id="edit-cliente" class="form-control" maxlength="100" required>
-            </div>
-            <div class="mb-3">
-              <label for="edit-producto" class="form-label">Producto</label>
-              <input type="text" id="edit-producto" class="form-control" maxlength="100" required>
-            </div>
-            <div class="row g-3 mb-3">
-              <div class="col-sm-6">
-                <label for="edit-precio" class="form-label">Precio (CLP)</label>
-                <input type="number" step="1" min="1" max="99999999" id="edit-precio" class="form-control" required>
-              </div>
-              <div class="col-sm-6">
-                <label for="edit-pago" class="form-label">Medio de Pago</label>
-                <select id="edit-pago" class="form-select" required>
-                  <option value="Debito">Débito</option>
-                  <option value="Credito">Crédito</option>
-                  <option value="Transferencia">Transferencia</option>
-                </select>
-              </div>
-            </div>
-            <div class="mb-2">
-              <label for="edit-estado" class="form-label">Estado</label>
-              <select id="edit-estado" class="form-select" required>
-                <option value="RECIBIDO">RECIBIDO</option>
-                <option value="EN_PROCESO">EN_PROCESO</option>
-                <option value="ENVIADO">ENVIADO</option>
-                <option value="ENTREGADO">ENTREGADO</option>
-                <option value="CANCELADO">CANCELADO</option>
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="operacion" role="tab">Operación</button>
+    <button class="tab" data-tab="salud" role="tab">Monitor de salud <span class="badge-count" id="tabFailovers" hidden>0</span></button>
+    <div class="tabs-right">
+      <span class="muted">Entrada activa:</span> <strong id="entradaActiva">—</strong>
+      <label class="toggle"><input type="checkbox" id="autoRefresh" checked> Actualización automática (2 s)</label>
+    </div>
+  </nav>
+
+  <!-- ================================================================ OPERACIÓN -->
+  <main id="tab-operacion" class="tab-panel">
+
+    <!-- Columna izquierda: formulario + generador de ráfagas -->
+    <section class="col-left">
+      <div class="card">
+        <div class="card-header card-header-dark">Nuevo pedido</div>
+        <div class="card-body">
+          <form id="formPedido" autocomplete="off">
+            <label class="form-label">Nombre del Cliente
+              <input name="cliente" class="form-control" placeholder="Ej: Esteban Padilla" required maxlength="100">
+            </label>
+            <label class="form-label">Producto
+              <input name="producto" class="form-control" placeholder="Ej: Teclado Mecánico" required maxlength="100">
+            </label>
+            <label class="form-label">Precio (CLP)
+              <input name="precio" type="number" min="1" step="1" class="form-control" placeholder="Ej: 29990" required>
+            </label>
+            <label class="form-label">Medio de Pago
+              <select name="pago" class="form-control">
+                <option value="Debito">Débito</option>
+                <option value="Credito">Crédito</option>
+                <option value="Transferencia">Transferencia</option>
               </select>
+            </label>
+            <button class="btn btn-order" type="submit">Registrar pedido</button>
+          </form>
+
+          <!-- Simulación de ráfagas (prueba de balanceo y HA) -->
+          <hr class="divider">
+          <div class="burst">
+            <div class="burst-title">
+              <span class="form-label">Simulación de Ráfagas (HA)</span>
+              <span class="badge-rr">Round Robin</span>
             </div>
-            <div id="edit-alert-container" class="mt-3"></div>
+            <div class="burst-row">
+              <button type="button" class="btn btn-burst" data-burst="10">Enviar 10 pedidos</button>
+              <button type="button" class="btn btn-burst" data-burst="50">Enviar 50 pedidos</button>
+            </div>
+            <div class="burst-custom">
+              <label class="form-label small">Cantidad<input id="burstN" class="form-control" type="number" min="1" max="5000" value="200"></label>
+              <label class="form-label small">Concurrencia<input id="burstC" class="form-control" type="number" min="1" max="100" value="10"></label>
+              <button type="button" class="btn btn-burst" id="burstCustom">Enviar</button>
+            </div>
+            <div class="progress" id="burstProgress" hidden><div id="burstBar" class="progress-bar"></div></div>
+            <small id="burstText" class="muted"></small>
           </div>
-          <div class="modal-footer border-0 pt-0">
-            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancelar</button>
-            <button type="submit" id="btn-guardar-edicion" class="btn btn-order text-white fw-bold">Guardar cambios</button>
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
 
-  <!-- Modal Confirmar Eliminación -->
-  <div class="modal fade" id="modal-eliminar-pedido" tabindex="-1" aria-labelledby="modalEliminarLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <div class="modal-header modal-header-danger">
-          <h5 class="modal-title fw-semibold" id="modalEliminarLabel">Eliminar pedido</h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-        </div>
-        <div class="modal-body">
-          <input type="hidden" id="delete-pedido-id">
-          <p class="mb-3">¿Seguro que deseas eliminar este pedido? Esta acción eliminará el registro y dejará una traza en auditoría.</p>
-          <div id="delete-pedido-resumen" class="p-3 rounded-3 border bg-white small"></div>
-          <div id="delete-alert-container" class="mt-3"></div>
-        </div>
-        <div class="modal-footer border-0 pt-0">
-          <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancelar</button>
-          <button type="button" id="btn-confirmar-eliminar" class="btn btn-danger fw-bold">Eliminar pedido</button>
+          <div id="formMsg" class="alert" hidden></div>
+          <div id="trazaUltima" class="traza" hidden></div>
+          <div id="burstResult" class="burst-result" hidden></div>
         </div>
       </div>
+    </section>
+
+    <!-- Columna derecha: tablas con trazabilidad de réplicas -->
+    <section class="col-right">
+      <div class="card">
+        <div class="card-header card-header-primary">
+          <span>Pedidos registrados (PostgreSQL)</span>
+          <button class="btn btn-refresh" id="btnRefresh">Actualizar</button>
+        </div>
+        <div id="pedidosMsg" class="pedidos-alert" hidden></div>
+        <div class="table-wrap" style="max-height: 300px">
+          <table class="table">
+            <thead><tr><th>ID</th><th>Cliente</th><th>Producto</th><th>Precio</th><th>Gateway</th><th>Nodo Dominio</th><th>Estado</th><th>Acciones</th></tr></thead>
+            <tbody id="tbPedidos"><tr><td colspan="8" class="muted">Cargando…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header card-header-soft">
+          <span>Dashboard de Auditoría y Trazabilidad (Redis)</span>
+          <span class="filters">
+            <select id="filtroEvento" class="form-control form-mini" title="Filtrar por tipo de evento">
+              <option value="">Todos los eventos</option>
+            </select>
+            <select id="filtroAuditoria" class="form-control form-mini" title="Filtrar por réplica de auditoría">
+              <option value="">Todas las réplicas</option>
+            </select>
+          </span>
+        </div>
+        <div class="table-wrap" style="max-height: 280px">
+          <table class="table">
+            <thead><tr><th>Key Redis</th><th>Evento</th><th>Gateway</th><th>Nodo Auditoría</th><th>Timestamp</th></tr></thead>
+            <tbody id="tbAuditoria"><tr><td colspan="5" class="muted">Cargando…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================================================================ MONITOR DE SALUD -->
+  <main id="tab-salud" class="tab-panel" hidden>
+    <section class="health-grid" id="layers"></section>
+
+    <section class="db-grid">
+      <div class="card">
+        <div class="card-header card-header-dark">PostgreSQL + Pgpool-II <span class="badge-rr light" id="pgTimeline">timeline —</span></div>
+        <div class="card-body" id="pgPanel">—</div>
+      </div>
+      <div class="card">
+        <div class="card-header card-header-dark">Redis Cluster <span class="badge-rr light" id="redisEpoch">epoch —</span></div>
+        <div class="card-body" id="redisPanel">—</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header card-header-primary">Eventos de failover y cambios de estado detectados</div>
+      <div class="table-wrap" style="max-height: 340px">
+        <table class="table">
+          <thead><tr><th>Hora</th><th>Componente</th><th>Evento</th><th>Detalle</th><th>Origen</th></tr></thead>
+          <tbody id="tbEventos"><tr><td colspan="5" class="muted">Sin eventos.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================================================================ CRUD: EDITAR / ELIMINAR PEDIDO (diseño original de la rama main) -->
+  <dialog id="dlgEditar" class="dlg" aria-labelledby="dlgEditarTitulo">
+    <form id="formEditar" class="dlg-content">
+      <div class="dlg-header dlg-header-dark">
+        <h5 class="dlg-title" id="dlgEditarTitulo">Editar pedido</h5>
+        <button type="button" class="dlg-close dlg-close-white" data-cerrar aria-label="Cerrar">&times;</button>
+      </div>
+      <div class="dlg-body">
+        <input type="hidden" name="pedido_id">
+        <label class="form-label">Nombre del Cliente<input name="cliente" class="form-control" maxlength="100" required></label>
+        <label class="form-label">Producto<input name="producto" class="form-control" maxlength="100" required></label>
+        <div class="dlg-row">
+          <label class="form-label">Precio (CLP)<input name="precio" class="form-control" type="number" min="1" max="99999999" step="1" required></label>
+          <label class="form-label">Medio de Pago
+            <select name="pago" class="form-control" required>
+              <option value="Debito">Débito</option>
+              <option value="Credito">Crédito</option>
+              <option value="Transferencia">Transferencia</option>
+            </select>
+          </label>
+        </div>
+        <label class="form-label">Estado
+          <select name="estado" class="form-control" required>
+            <option value="RECIBIDO">RECIBIDO</option>
+            <option value="EN_PROCESO">EN_PROCESO</option>
+            <option value="ENVIADO">ENVIADO</option>
+            <option value="ENTREGADO">ENTREGADO</option>
+            <option value="CANCELADO">CANCELADO</option>
+          </select>
+        </label>
+        <div id="editarMsg" class="alert" hidden></div>
+      </div>
+      <div class="dlg-footer">
+        <button type="button" class="btn btn-light" data-cerrar>Cancelar</button>
+        <button type="submit" class="btn btn-order dlg-submit" id="btnGuardarEdicion">Guardar cambios</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgEliminar" class="dlg" aria-labelledby="dlgEliminarTitulo">
+    <div class="dlg-content">
+      <div class="dlg-header dlg-header-danger">
+        <h5 class="dlg-title" id="dlgEliminarTitulo">Eliminar pedido</h5>
+        <button type="button" class="dlg-close" data-cerrar aria-label="Cerrar">&times;</button>
+      </div>
+      <div class="dlg-body">
+        <p class="dlg-text">¿Seguro que deseas eliminar este pedido? Esta acción eliminará el registro y dejará una traza en auditoría.</p>
+        <div id="eliminarResumen" class="dlg-resumen"></div>
+        <div id="eliminarMsg" class="alert" hidden></div>
+      </div>
+      <div class="dlg-footer">
+        <button type="button" class="btn btn-light" data-cerrar>Cancelar</button>
+        <button type="button" class="btn btn-danger dlg-submit" id="btnConfirmarEliminar">Eliminar pedido</button>
+      </div>
     </div>
-  </div>
+  </dialog>
 
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-  <script>
-    const pedidosCache = new Map();
-    const modalEditar = new bootstrap.Modal(document.getElementById('modal-editar-pedido'));
-    const modalEliminar = new bootstrap.Modal(document.getElementById('modal-eliminar-pedido'));
-    const BADGE_CLASSES = {
-      EN_PROCESO: 'text-bg-warning',
-      PEDIDO_EDITADO: 'text-bg-warning',
-      ENVIADO: 'text-bg-info',
-      CANCELADO: 'text-bg-danger',
-      PEDIDO_ELIMINADO: 'text-bg-danger'
-    };
-
-    const escapeHtml = (v) => String(v ?? '')
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-
-    const formatCLP = (precio) => `CLP ${new Intl.NumberFormat('es-CL').format(Number(precio))}`;
-    const badgeClass = (clave) => BADGE_CLASSES[String(clave || '').toUpperCase()] || 'status-badge';
-
-    function setAlert(id, tipo, mensaje, dismissible = false) {
-      const el = document.getElementById(id);
-      el.classList.remove('d-none');
-      el.innerHTML = `<div class="alert alert-${tipo} ${dismissible ? 'alert-dismissible fade show py-2' : ''} mb-0" role="alert">${escapeHtml(mensaje)}${dismissible ? '<button type="button" class="btn-close py-2" data-bs-dismiss="alert" aria-label="Cerrar"></button>' : ''}</div>`;
-    }
-
-    function asegurarOpcionSelect(selectEl, value) {
-      if (value && !Array.from(selectEl.options).some(opt => opt.value === value)) {
-        selectEl.add(new Option(value, value));
-      }
-      selectEl.value = value;
-    }
-
-    async function cargarDatos() {
-      const tbodyP = document.getElementById('tabla-pedidos');
-      try {
-        const resB = await fetch('/api/pedidos');
-        if (!resB.ok) throw new Error('Error al consultar pedidos');
-        const pedidos = await resB.json();
-        pedidosCache.clear();
-        tbodyP.innerHTML = (!Array.isArray(pedidos) || pedidos.length === 0)
-          ? '<tr><td colspan="7" class="text-muted py-4">No hay pedidos registrados.</td></tr>'
-          : pedidos.map(p => {
-              const id = Number(p.pedido_id);
-              pedidosCache.set(id, p);
-              return `<tr>
-                <td><strong>#${id}</strong></td>
-                <td>${escapeHtml(p.cliente)}</td>
-                <td>${escapeHtml(p.producto)}</td>
-                <td class="text-nowrap">${formatCLP(p.precio)}</td>
-                <td>${escapeHtml(p.pago)}</td>
-                <td><span class="badge ${badgeClass(p.estado)}">${escapeHtml(p.estado)}</span></td>
-                <td class="text-nowrap">
-                  <button type="button" class="btn btn-action btn-edit-order me-1" onclick="abrirEditar(${id})">Editar</button>
-                  <button type="button" class="btn btn-action btn-delete-order" onclick="abrirEliminar(${id})">Eliminar</button>
-                </td>
-              </tr>`;
-            }).join('');
-      } catch (e) {
-        tbodyP.innerHTML = '<tr><td colspan="7" class="text-danger py-3">No se pudieron cargar los pedidos.</td></tr>';
-      }
-
-      const tbodyA = document.getElementById('tabla-auditoria');
-      try {
-        const resC = await fetch('/api/auditoria');
-        if (!resC.ok) throw new Error('Error al consultar auditoría');
-        const logs = await resC.json();
-        tbodyA.innerHTML = (!Array.isArray(logs) || logs.length === 0)
-          ? '<tr><td colspan="3" class="text-muted py-3">Sin trazas de auditoría aún.</td></tr>'
-          : logs.map(l => {
-              const evento = l.evento || 'SOLICITUD_RECEPTADA';
-              const tag = l.pedido_id ? ` <span class="text-muted small">#${escapeHtml(l.pedido_id)}</span>` : '';
-              return `<tr>
-                <td><code>${escapeHtml(l.key || l.log_id || 'N/A')}</code></td>
-                <td><span class="badge ${badgeClass(evento)}">${escapeHtml(evento)}</span>${tag}</td>
-                <td><small>${escapeHtml(l.timestamp || '')}</small></td>
-              </tr>`;
-            }).join('');
-      } catch (e) {
-        tbodyA.innerHTML = '<tr><td colspan="3" class="text-danger py-3">No se pudieron cargar las trazas de auditoría.</td></tr>';
-      }
-    }
-
-    function abrirEditar(pedidoId) {
-      const p = pedidosCache.get(pedidoId);
-      if (!p) return;
-      document.getElementById('edit-pedido-id').value = pedidoId;
-      document.getElementById('modalEditarLabel').textContent = `Editar pedido #${pedidoId}`;
-      document.getElementById('edit-cliente').value = p.cliente || '';
-      document.getElementById('edit-producto').value = p.producto || '';
-      document.getElementById('edit-precio').value = Number(p.precio) || '';
-      asegurarOpcionSelect(document.getElementById('edit-pago'), p.pago || 'Debito');
-      asegurarOpcionSelect(document.getElementById('edit-estado'), p.estado || 'RECIBIDO');
-      document.getElementById('edit-alert-container').innerHTML = '';
-      modalEditar.show();
-    }
-
-    function abrirEliminar(pedidoId) {
-      const p = pedidosCache.get(pedidoId);
-      if (!p) return;
-      document.getElementById('delete-pedido-id').value = pedidoId;
-      document.getElementById('modalEliminarLabel').textContent = `Eliminar pedido #${pedidoId}`;
-      document.getElementById('delete-pedido-resumen').innerHTML =
-        `<div><strong>ID:</strong> #${pedidoId}</div>` +
-        `<div><strong>Cliente:</strong> ${escapeHtml(p.cliente)}</div>` +
-        `<div><strong>Producto:</strong> ${escapeHtml(p.producto)}</div>` +
-        `<div><strong>Precio:</strong> ${formatCLP(p.precio)}</div>` +
-        `<div><strong>Medio de pago:</strong> ${escapeHtml(p.pago)}</div>` +
-        `<div><strong>Estado:</strong> ${escapeHtml(p.estado)}</div>`;
-      document.getElementById('delete-alert-container').innerHTML = '';
-      modalEliminar.show();
-    }
-
-    async function enviarAccion({ url, method, body, btnId, alertId, loadingMsg, onSuccess }) {
-      const btn = document.getElementById(btnId);
-      setAlert(alertId, 'info', loadingMsg);
-      btn.disabled = true;
-      try {
-        const res = await fetch(url, {
-          method,
-          headers: body ? { 'Content-Type': 'application/json' } : undefined,
-          body: body ? JSON.stringify(body) : undefined
-        });
-        const data = await res.json().catch(() => ({}));
-        if (res.ok) {
-          onSuccess(data);
-          cargarDatos();
-        } else {
-          setAlert(alertId, 'danger', `Error: ${data.mensaje || 'Operación rechazada'}`);
-          if (res.status === 404) cargarDatos();
-        }
-      } catch {
-        setAlert(alertId, 'danger', 'Error de comunicación con el Gateway');
-      } finally {
-        btn.disabled = false;
-      }
-    }
-
-    document.getElementById('form-pedido').addEventListener('submit', (e) => {
-      e.preventDefault();
-      enviarAccion({
-        url: '/api/pedidos',
-        method: 'POST',
-        btnId: 'btn-crear-pedido',
-        alertId: 'alert-container',
-        loadingMsg: 'Procesando pedido...',
-        body: {
-          cliente: document.getElementById('cliente').value.trim(),
-          producto: document.getElementById('producto').value.trim(),
-          precio: Number(document.getElementById('precio').value),
-          pago: document.getElementById('pago').value
-        },
-        onSuccess: () => {
-          setAlert('alert-container', 'success', '¡Pedido registrado y auditado con éxito!');
-          document.getElementById('form-pedido').reset();
-        }
-      });
-    });
-
-    document.getElementById('form-editar-pedido').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const pedidoId = Number(document.getElementById('edit-pedido-id').value);
-      enviarAccion({
-        url: `/api/pedidos/${pedidoId}`,
-        method: 'PUT',
-        btnId: 'btn-guardar-edicion',
-        alertId: 'edit-alert-container',
-        loadingMsg: 'Guardando cambios...',
-        body: {
-          cliente: document.getElementById('edit-cliente').value.trim(),
-          producto: document.getElementById('edit-producto').value.trim(),
-          precio: Number(document.getElementById('edit-precio').value),
-          pago: document.getElementById('edit-pago').value,
-          estado: document.getElementById('edit-estado').value
-        },
-        onSuccess: () => {
-          modalEditar.hide();
-          setAlert('pedidos-alert-container', 'success', `¡Pedido #${pedidoId} actualizado y auditado con éxito!`, true);
-        }
-      });
-    });
-
-    document.getElementById('btn-confirmar-eliminar').addEventListener('click', () => {
-      const pedidoId = Number(document.getElementById('delete-pedido-id').value);
-      enviarAccion({
-        url: `/api/pedidos/${pedidoId}`,
-        method: 'DELETE',
-        btnId: 'btn-confirmar-eliminar',
-        alertId: 'delete-alert-container',
-        loadingMsg: 'Eliminando pedido...',
-        onSuccess: () => {
-          modalEliminar.hide();
-          setAlert('pedidos-alert-container', 'success', `¡Pedido #${pedidoId} eliminado y auditado con éxito!`, true);
-        }
-      });
-    });
-
-    cargarDatos();
-  </script>
+  <footer class="foot muted small">
+    Grupo G · Sistemas Distribuidos · Universidad de Talca — Estado consultado a <span id="consultadoPor">—</span>
+  </footer>
+</div>
+<script src="app.js"></script>
 </body>
 </html>
