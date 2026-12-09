@@ -171,3 +171,27 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; fo
 .role.primary { background: var(--verde-oscuro); color: #fff; }
 .role.standby { background: #e0f2fe; color: #075985; }
 .foot { margin-top: 20px; text-align: center; }
+
+/* ---------- CRUD de pedidos (editar / eliminar), integrado desde la rama main */
+.acciones { white-space: nowrap; }
+.btn-action { font-size: .85rem; line-height: 1; width: 1.9rem; height: 1.9rem; padding: 0; border-radius: .45rem; margin-right: .25rem; }
+.btn-edit { color: var(--verde-oscuro); background: #fff; border: 1px solid #86efac; }
+.btn-edit:hover { color: #fff; background: var(--verde-principal); border-color: var(--verde-principal); }
+.btn-delete { color: #991b1b; background: #fff; border: 1px solid #fecaca; }
+.btn-delete:hover { color: #fff; background: var(--rojo); border-color: var(--rojo); }
+.btn-danger { color: #fff; background: var(--rojo); }
+.btn-danger:hover:not(:disabled) { background: #991b1b; }
+.card-header-danger { color: #991b1b; background: #fee2e2; }
+.status-badge.st-en_proceso { color: #1e3a8a; background: #dbeafe; }
+.status-badge.st-enviado { color: #5b21b6; background: #ede9fe; }
+.status-badge.st-entregado { color: #fff; background: var(--verde-medio); }
+.status-badge.st-cancelado { color: #991b1b; background: #fee2e2; }
+.dlg { padding: 0; border: 0; border-radius: 1rem; width: min(480px, calc(100vw - 32px));
+  background: rgba(248, 255, 250, .99); box-shadow: 0 1rem 3rem rgba(20, 83, 45, .25); color: var(--texto); }
+.dlg::backdrop { background: rgba(20, 37, 27, .45); }
+.dlg-row { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+.dlg-actions { display: flex; justify-content: flex-end; gap: .5rem; padding: 0 1rem 1rem; }
+.dlg-submit { width: auto; }
+/* La tabla de pedidos tiene una columna más (acciones): cliente y producto pueden partir línea */
+#tbPedidos td { padding: .45rem .4rem; }
+#tbPedidos td:nth-child(2), #tbPedidos td:nth-child(3) { white-space: normal; min-width: 6.5rem; }

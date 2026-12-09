@@ -52,12 +52,17 @@ docker compose ps            # esperar a que todo esté "healthy" (≈ 1 min la 
 |---|---|---|
 | POST | `/api/pedidos` | Crea un pedido. Acepta `Idempotency-Key`. Devuelve `trazabilidad` por fase |
 | GET | `/api/pedidos?limit=50` | Últimos pedidos (lectura balanceada por Pgpool) |
+| GET | `/api/pedidos/{id}` | Un pedido (lectura en el primario) |
+| PUT | `/api/pedidos/{id}` | Edita cliente, producto, precio, pago y estado. Audita `PEDIDO_EDITADO` antes de modificar |
+| DELETE | `/api/pedidos/{id}` | Elimina el pedido. Audita `PEDIDO_ELIMINADO` antes de borrar; un reintento tras un failover no falla |
 | GET | `/api/auditoria?limit=50&evento=` | Últimas trazas de auditoría |
 | GET | `/api/cluster-status` | Estado de todas las capas y eventos de failover |
 | GET | `/api/integridad?lote=X` | Pedidos en PostgreSQL vs trazas en Redis para un lote de prueba |
 | GET | `/health` | Liveness de cada servicio |
 
 Contratos completos en [docs/ACTUALIZACION_DOCUMENTO_DISENO.md](docs/ACTUALIZACION_DOCUMENTO_DISENO.md#5-contratos-de-interfaces-actualizados).
+
+> **Guía de comandos** (operación, demostración de fallas y uso de cada script): [docs/GUIA_DE_COMANDOS.md](docs/GUIA_DE_COMANDOS.md)
 
 ## Pruebas de resiliencia, caos y estrés
 

@@ -95,12 +95,18 @@ function resumen() {
 console.log(`Sonda ${LOTE}: 1 pedido cada ${INTERVALO} ms durante ${DURACION / 1000} s contra ${BASES.join(' | ')}`);
 const inicio = Date.now();
 const pendientes = new Set();
+let terminando = false;
+function terminar() {
+  if (terminando) return;
+  terminando = true;
+  clearInterval(timer);
+  Promise.all(pendientes).then(() => { out.end(() => { resumen(); process.exit(0); }); });
+}
+// Ctrl+C (o docker stop) termina la medición y muestra el resumen con el RTO
+process.on('SIGINT', () => { console.log('\nInterrupción recibida: cerrando la medición...'); terminar(); });
+process.on('SIGTERM', terminar);
 const timer = setInterval(() => {
-  if (Date.now() - inicio >= DURACION) {
-    clearInterval(timer);
-    Promise.all(pendientes).then(() => { out.end(resumen); });
-    return;
-  }
+  if (Date.now() - inicio >= DURACION) { terminar(); return; }
   const pr = enviar().finally(() => pendientes.delete(pr));
   pendientes.add(pr);
 }, INTERVALO);

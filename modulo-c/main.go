@@ -54,10 +54,12 @@ type LogRequest struct {
 	Evento      string      `json:"evento"`
 	Origen      string      `json:"origen"`
 	NodoGateway string      `json:"nodo_gateway"`
+	PedidoID    interface{} `json:"pedido_id,omitempty"` // eventos del CRUD (edición / eliminación)
 	Cliente     string      `json:"cliente"`
 	Producto    string      `json:"producto"`
 	Precio      interface{} `json:"precio"`
 	Pago        string      `json:"pago"`
+	Estado      string      `json:"estado,omitempty"`
 	Lote        string      `json:"lote"`
 	Timestamp   string      `json:"timestamp"`
 }

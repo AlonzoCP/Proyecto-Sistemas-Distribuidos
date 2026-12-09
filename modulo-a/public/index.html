@@ -98,8 +98,8 @@
         </div>
         <div class="table-wrap" style="max-height: 300px">
           <table class="table">
-            <thead><tr><th>ID</th><th>Cliente</th><th>Producto</th><th>Precio</th><th>Gateway</th><th>Nodo Dominio</th><th>Estado</th></tr></thead>
-            <tbody id="tbPedidos"><tr><td colspan="7" class="muted">Cargando…</td></tr></tbody>
+            <thead><tr><th>ID</th><th>Cliente</th><th>Producto</th><th>Precio</th><th>Gateway</th><th>Nodo Dominio</th><th>Estado</th><th></th></tr></thead>
+            <tbody id="tbPedidos"><tr><td colspan="8" class="muted">Cargando…</td></tr></tbody>
           </table>
         </div>
       </div>
@@ -151,6 +151,53 @@
       </div>
     </section>
   </main>
+
+  <!-- ================================================================ CRUD: EDITAR / ELIMINAR PEDIDO -->
+  <dialog id="dlgEditar" class="dlg">
+    <form id="formEditar" method="dialog" class="dlg-form">
+      <div class="card-header card-header-dark"><span id="dlgEditarTitulo">Editar pedido</span></div>
+      <div class="card-body">
+        <input type="hidden" name="pedido_id">
+        <label class="form-label">Nombre del Cliente<input name="cliente" class="form-control" maxlength="100" required></label>
+        <label class="form-label">Producto<input name="producto" class="form-control" maxlength="100" required></label>
+        <div class="dlg-row">
+          <label class="form-label">Precio (CLP)<input name="precio" class="form-control" type="number" min="1" max="99999999" step="1" required></label>
+          <label class="form-label">Medio de Pago
+            <select name="pago" class="form-control" required>
+              <option value="Debito">Débito</option>
+              <option value="Credito">Crédito</option>
+              <option value="Transferencia">Transferencia</option>
+            </select>
+          </label>
+        </div>
+        <label class="form-label">Estado
+          <select name="estado" class="form-control" required>
+            <option>RECIBIDO</option><option>EN_PROCESO</option><option>ENVIADO</option><option>ENTREGADO</option><option>CANCELADO</option>
+          </select>
+        </label>
+        <div id="editarMsg" class="alert" hidden></div>
+      </div>
+      <div class="dlg-actions">
+        <button type="button" class="btn btn-refresh" data-cerrar>Cancelar</button>
+        <button type="submit" class="btn btn-order dlg-submit" id="btnGuardarEdicion">Guardar cambios</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgEliminar" class="dlg">
+    <div class="dlg-form">
+      <div class="card-header card-header-danger"><span id="dlgEliminarTitulo">Eliminar pedido</span></div>
+      <div class="card-body">
+        <p>¿Seguro que deseas eliminar este pedido? Se borrará de PostgreSQL y quedará una traza <code>PEDIDO_ELIMINADO</code> en la auditoría (Redis).</p>
+        <div id="eliminarResumen" class="traza"></div>
+        <div id="eliminarMsg" class="alert" hidden></div>
+      </div>
+      <div class="dlg-actions">
+        <button type="button" class="btn btn-refresh" data-cerrar>Cancelar</button>
+        <button type="button" class="btn btn-danger dlg-submit" id="btnConfirmarEliminar">Eliminar pedido</button>
+      </div>
+    </div>
+  </dialog>
 
   <footer class="foot muted small">
     Grupo G · Sistemas Distribuidos · Universidad de Talca — Estado consultado a <span id="consultadoPor">—</span>

@@ -96,6 +96,7 @@ app.use((req, res, next) => {
   res.set('X-Served-By', NODE);
   res.set('Access-Control-Allow-Origin', '*');
   res.set('Access-Control-Allow-Headers', 'Content-Type, Idempotency-Key');
+  res.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
   res.set('Access-Control-Expose-Headers', 'X-Served-By, X-LB-Node, X-Request-Id');
   if (req.method === 'OPTIONS') return res.sendStatus(204);
   next();
@@ -182,6 +183,167 @@ app.get('/api/pedidos', async (req, res) => {
     return res.status(r.res.status).json(r.res.data);
   } catch (err) {
     return res.status(502).json({ status: 'ERROR', mensaje: 'No se pudo obtener la lista de pedidos', detalle: err.message });
+  }
+});
+
+// ----------------------------------------------------------------------------- CRUD por ID
+// Integración del CRUD de pedidos (rama main, Juan) con la arquitectura de la U3:
+// todas las llamadas pasan por los balanceadores internos con reintentos (callService),
+// y cada edición/eliminación deja una traza en Redis ANTES de modificar PostgreSQL
+// (misma regla que el POST: si la auditoría falla, no se toca el dominio).
+
+const ESTADOS = ['RECIBIDO', 'EN_PROCESO', 'ENVIADO', 'ENTREGADO', 'CANCELADO'];
+
+function parsePedidoId(raw) {
+  if (!/^\d+$/.test(String(raw))) return null;
+  const id = Number(raw);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
+function validarEdicion(body) {
+  const { cliente, producto, precio, pago, estado } = body || {};
+  const d = {
+    cliente: typeof cliente === 'string' ? cliente.trim() : '',
+    producto: typeof producto === 'string' ? producto.trim() : '',
+    pago: typeof pago === 'string' ? pago.trim() : '',
+    precio,
+  };
+  if (!d.cliente || !d.producto || !d.pago || !Number.isInteger(precio) || precio <= 0 || precio > 99999999) {
+    return { error: "Los campos 'cliente', 'producto', 'precio' (entero entre 1 y 99999999) y 'pago' son requeridos" };
+  }
+  if (d.cliente.length > 100 || d.producto.length > 100 || d.pago.length > 50) {
+    return { error: 'Uno o más campos exceden la longitud máxima permitida' };
+  }
+  if (estado !== undefined && estado !== null) {
+    const e = String(estado).trim().toUpperCase();
+    if (!ESTADOS.includes(e)) return { error: `El campo 'estado' debe ser uno de: ${ESTADOS.join(', ')}` };
+    d.estado = e;
+  }
+  return { data: d };
+}
+
+// Traduce la respuesta de B (ya sin errores de red: esos los absorbe callService)
+function respuestaDominio(res, r, accion) {
+  if (r.res.status === 404) {
+    return res.status(404).json({ status: 'ERROR', error_code: 'ORDER_NOT_FOUND', mensaje: 'Pedido no encontrado' });
+  }
+  if (r.res.status === 400 || r.res.status === 422) {
+    const det = r.res.data && r.res.data.detail;
+    return res.status(400).json({ status: 'ERROR', error_code: 'INVALID_PAYLOAD',
+      mensaje: typeof det === 'string' ? det : `Datos inválidos para ${accion}` });
+  }
+  return res.status(502).json({ status: 'ERROR', fase: 'DOMINIO',
+    mensaje: `No se pudo ${accion} en el servicio de dominio (HTTP ${r.res.status})` });
+}
+
+// Lee el pedido en B (lectura en el primario) para validar que existe y para auditar
+async function leerPedido(pedidoId) {
+  return callService('dominio', 'get', `/pedidos/${pedidoId}`);
+}
+
+async function auditarCambio(req, evento, pedidoId, datos) {
+  const requestId = toUUID(req.get('Idempotency-Key')) || toUUID(req.get('X-Request-Id')) || crypto.randomUUID();
+  const aud = await callService('auditoria', 'post', '/logs', {
+    request_id: requestId, evento, origen: 'modulo_a_gateway', nodo_gateway: NODE,
+    pedido_id: pedidoId, cliente: datos.cliente, producto: datos.producto, precio: datos.precio,
+    pago: datos.pago, estado: datos.estado, timestamp: new Date().toISOString(),
+  });
+  if (aud.res.status !== 200 || aud.res.data.status !== 'Guardado') {
+    throw new Error(`Respuesta inesperada de auditoría (${aud.res.status})`);
+  }
+  return { requestId, aud };
+}
+
+app.get('/api/pedidos/:id', async (req, res) => {
+  const pedidoId = parsePedidoId(req.params.id);
+  if (!pedidoId) return res.status(400).json({ status: 'ERROR', error_code: 'INVALID_ID', mensaje: 'El ID del pedido debe ser un entero positivo' });
+  try {
+    const r = await leerPedido(pedidoId);
+    if (r.res.status !== 200) return respuestaDominio(res, r, 'obtener el pedido');
+    res.set('X-Dominio-Node', r.res.headers['x-node'] || '');
+    return res.json(r.res.data);
+  } catch (err) {
+    return res.status(502).json({ status: 'ERROR', mensaje: 'No se pudo obtener el pedido', detalle: err.message });
+  }
+});
+
+app.put('/api/pedidos/:id', async (req, res) => {
+  const t0 = Date.now();
+  const pedidoId = parsePedidoId(req.params.id);
+  if (!pedidoId) return res.status(400).json({ status: 'ERROR', error_code: 'INVALID_ID', mensaje: 'El ID del pedido debe ser un entero positivo' });
+  const { data, error } = validarEdicion(req.body);
+  if (error) return res.status(400).json({ status: 'ERROR', error_code: 'INVALID_PAYLOAD', mensaje: error });
+  const traza = { balanceador_entrada: req.get('X-LB-Node') || null, gateway: NODE };
+
+  // 1) Verificar que existe (no se audita una edición de un pedido inexistente)
+  let actual;
+  try {
+    const r = await leerPedido(pedidoId);
+    if (r.res.status !== 200) return respuestaDominio(res, r, 'verificar el pedido');
+    actual = r.res.data;
+  } catch (err) {
+    return res.status(502).json({ status: 'ERROR', fase: 'DOMINIO', mensaje: 'No se pudo verificar el pedido', detalle: err.message });
+  }
+
+  // 2) Auditoría (Módulo C)
+  let requestId; let aud;
+  try {
+    ({ requestId, aud } = await auditarCambio(req, 'PEDIDO_EDITADO', pedidoId, { ...data, estado: data.estado || actual.estado }));
+    traza.auditoria = { balanceador_interno: aud.lb, nodo: aud.res.data.nodo, intentos: aud.intentos };
+  } catch (err) {
+    return res.status(502).json({ status: 'ERROR', fase: 'AUDITORIA', mensaje: 'No se pudo registrar la auditoría de la edición', detalle: err.message, intentos: err.historial });
+  }
+
+  // 3) Dominio (Módulo B). UPDATE es idempotente: los reintentos no cambian el resultado.
+  try {
+    const r = await callService('dominio', 'put', `/pedidos/${pedidoId}`, data);
+    if (r.res.status !== 200) return respuestaDominio(res, r, 'actualizar el pedido');
+    traza.dominio = { balanceador_interno: r.lb, nodo: r.res.data.nodo, intentos: r.intentos };
+    return res.json({ status: 'ACTUALIZADO', mensaje: 'Pedido actualizado y auditado correctamente',
+      request_id: requestId, data: r.res.data, auditoria: { log_key: aud.res.data.log_id, estado: 'Auditado' },
+      trazabilidad: traza, latencia_ms: Date.now() - t0 });
+  } catch (err) {
+    return res.status(502).json({ status: 'ERROR', fase: 'DOMINIO', request_id: requestId,
+      mensaje: 'No se pudo actualizar el pedido en el servicio de dominio', detalle: err.message, intentos: err.historial });
+  }
+});
+
+app.delete('/api/pedidos/:id', async (req, res) => {
+  const t0 = Date.now();
+  const pedidoId = parsePedidoId(req.params.id);
+  if (!pedidoId) return res.status(400).json({ status: 'ERROR', error_code: 'INVALID_ID', mensaje: 'El ID del pedido debe ser un entero positivo' });
+  const traza = { balanceador_entrada: req.get('X-LB-Node') || null, gateway: NODE };
+
+  let actual;
+  try {
+    const r = await leerPedido(pedidoId);
+    if (r.res.status !== 200) return respuestaDominio(res, r, 'verificar el pedido');
+    actual = r.res.data;
+  } catch (err) {
+    return res.status(502).json({ status: 'ERROR', fase: 'DOMINIO', mensaje: 'No se pudo verificar el pedido', detalle: err.message });
+  }
+
+  let requestId; let aud;
+  try {
+    ({ requestId, aud } = await auditarCambio(req, 'PEDIDO_ELIMINADO', pedidoId, actual));
+    traza.auditoria = { balanceador_interno: aud.lb, nodo: aud.res.data.nodo, intentos: aud.intentos };
+  } catch (err) {
+    return res.status(502).json({ status: 'ERROR', fase: 'AUDITORIA', mensaje: 'No se pudo registrar la auditoría de la eliminación', detalle: err.message, intentos: err.historial });
+  }
+
+  try {
+    const r = await callService('dominio', 'delete', `/pedidos/${pedidoId}`);
+    // Un 404 aquí, habiendo confirmado en el paso 1 que el pedido existía, significa que
+    // un intento anterior (reintento tras un failover o timeout) ya lo eliminó: éxito.
+    const yaEliminado = r.res.status === 404;
+    if (r.res.status !== 200 && !yaEliminado) return respuestaDominio(res, r, 'eliminar el pedido');
+    traza.dominio = { balanceador_interno: r.lb, nodo: (r.res.data && r.res.data.nodo) || null, intentos: r.intentos };
+    return res.json({ status: 'ELIMINADO', mensaje: 'Pedido eliminado y auditado correctamente',
+      request_id: requestId, data: yaEliminado ? actual : r.res.data, reintento_idempotente: yaEliminado,
+      auditoria: { log_key: aud.res.data.log_id, estado: 'Auditado' }, trazabilidad: traza, latencia_ms: Date.now() - t0 });
+  } catch (err) {
+    return res.status(502).json({ status: 'ERROR', fase: 'DOMINIO', request_id: requestId,
+      mensaje: 'No se pudo eliminar el pedido en el servicio de dominio', detalle: err.message, intentos: err.historial });
   }
 });
 
@@ -290,6 +452,14 @@ app.get('/api/cluster-status', async (req, res) => {
     redis,
     eventos_failover: eventos,
   });
+});
+
+// JSON mal formado -> 400 en JSON (aporte de la rama main) en vez de la página de error de Express
+app.use((err, req, res, next) => {
+  if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+    return res.status(400).json({ status: 'ERROR', error_code: 'INVALID_JSON', mensaje: 'JSON inválido en la solicitud' });
+  }
+  return next(err);
 });
 
 app.listen(PORT, process.env.BIND_ADDR || '0.0.0.0', () => {

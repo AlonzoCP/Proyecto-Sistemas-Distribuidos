@@ -152,6 +152,31 @@ class Pedido(BaseModel):
     nodo_gateway: Optional[str] = Field(default=None, max_length=64)
 
 
+class PedidoUpdate(BaseModel):
+    """Edición completa de un pedido (CRUD). estado es opcional: si no viene, se conserva."""
+    cliente: str = Field(min_length=1, max_length=100)
+    producto: str = Field(min_length=1, max_length=100)
+    precio: int = Field(gt=0)
+    pago: str = Field(min_length=1, max_length=50)
+    estado: Optional[str] = Field(default=None, min_length=1, max_length=30)
+
+
+COLUMNAS = ("pedido_id, request_id, cliente, producto, precio, pago, estado, lote, "
+            "nodo_gateway, nodo_dominio, creado_en")
+
+
+def _serializar(r: dict) -> dict:
+    return {**r, "request_id": str(r["request_id"]), "timestamp": r["creado_en"].isoformat(),
+            "creado_en": r["creado_en"].isoformat()}
+
+
+def _limpiar(valor: str, campo: str) -> str:
+    limpio = valor.strip()
+    if not limpio:
+        raise HTTPException(status_code=400, detail=f"El campo '{campo}' no puede estar vacío")
+    return limpio
+
+
 # --------------------------------------------------------------------------- endpoints
 
 @app.post("/procesar-pedido")
@@ -233,6 +258,74 @@ def stats_pedidos(lote: str):
     total, por_dom, por_gw, por_part = with_retry(q, "stats lote")
     return {"lote": lote, "total_pedidos": total, "por_nodo_dominio": por_dom,
             "por_nodo_gateway": por_gw, "por_particion": por_part}
+
+
+# --------------------------------------------------------------------------- CRUD por ID
+# Se declaran DESPUÉS de /pedidos/stats para que "stats" no se interprete como un ID.
+# Todas las operaciones pasan por with_retry: si cae el primario durante un UPDATE o
+# DELETE, la conexión rota se descarta y la operación se reintenta en el nuevo primario.
+# UPDATE y DELETE son idempotentes por naturaleza (repetirlos deja el mismo estado),
+# así que el reintento es seguro sin clave de idempotencia adicional.
+
+@app.get("/pedidos/{pedido_id}")
+def obtener_pedido(pedido_id: int):
+    if pedido_id <= 0:
+        raise HTTPException(status_code=400, detail="El ID del pedido debe ser mayor a 0")
+
+    def q(conn):
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        # Lectura en el PRIMARIO: se usa para verificar un pedido justo antes de editarlo
+        # o eliminarlo, y no debe verse afectada por el retraso de replicación.
+        cur.execute(f"/*NO LOAD BALANCE*/ SELECT {COLUMNAS} FROM pedidos WHERE pedido_id = %s", (pedido_id,))
+        return cur.fetchone()
+
+    row = with_retry(q, "obtener pedido")
+    if not row:
+        raise HTTPException(status_code=404, detail="Pedido no encontrado")
+    return _serializar(row)
+
+
+@app.put("/pedidos/{pedido_id}")
+def actualizar_pedido(pedido_id: int, pedido: PedidoUpdate):
+    if pedido_id <= 0:
+        raise HTTPException(status_code=400, detail="El ID del pedido debe ser mayor a 0")
+    cliente = _limpiar(pedido.cliente, "cliente")
+    producto = _limpiar(pedido.producto, "producto")
+    pago = _limpiar(pedido.pago, "pago")
+    estado = _limpiar(pedido.estado, "estado").upper() if pedido.estado is not None else None
+
+    def tx(conn):
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        cur.execute(
+            f"""UPDATE pedidos
+                   SET cliente = %s, producto = %s, precio = %s, pago = %s,
+                       estado = COALESCE(%s, estado)
+                 WHERE pedido_id = %s
+             RETURNING {COLUMNAS}""",
+            (cliente, producto, pedido.precio, pago, estado, pedido_id),
+        )
+        return cur.fetchone()
+
+    row = with_retry(tx, "actualizar pedido")
+    if not row:
+        raise HTTPException(status_code=404, detail="Pedido no encontrado")
+    return {**_serializar(row), "status": "Actualizado", "nodo": NODE}
+
+
+@app.delete("/pedidos/{pedido_id}")
+def eliminar_pedido(pedido_id: int):
+    if pedido_id <= 0:
+        raise HTTPException(status_code=400, detail="El ID del pedido debe ser mayor a 0")
+
+    def tx(conn):
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        cur.execute(f"DELETE FROM pedidos WHERE pedido_id = %s RETURNING {COLUMNAS}", (pedido_id,))
+        return cur.fetchone()
+
+    row = with_retry(tx, "eliminar pedido")
+    if not row:
+        raise HTTPException(status_code=404, detail="Pedido no encontrado")
+    return {**_serializar(row), "status": "Eliminado", "nodo": NODE}
 
 
 def _probe_pgpool(host: str, port: str) -> dict:
